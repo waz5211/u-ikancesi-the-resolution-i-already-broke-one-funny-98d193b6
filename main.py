@@ -19,14 +19,23 @@ LINE = (
 
 def main() -> None:
     """Write the line to /output/entry.txt, or ./entry.txt as a fallback."""
+    # Guard the competition's length limit before writing anything, so a
+    # future edit that overruns it fails loudly instead of scoring zero.
+    assert 0 < len(LINE) <= 160, f"line is {len(LINE)} chars, limit is 160"
     text = LINE + "\n"
-    try:
-        os.makedirs("/output", exist_ok=True)
-        with open("/output/entry.txt", "w", encoding="utf-8") as handle:
-            handle.write(text)
-    except OSError:
-        with open("./entry.txt", "w", encoding="utf-8") as handle:
-            handle.write(text)
+    # Prefer /output when it exists or can be created; if that directory
+    # is not writable (local runs, sandboxes), fall back to the cwd so
+    # the entry is still produced somewhere inspectable.
+    for directory in ("/output", "."):
+        try:
+            os.makedirs(directory, exist_ok=True)
+            path = os.path.join(directory, "entry.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            return
+        except OSError:
+            continue
+    raise OSError("could not write entry.txt to /output or the current directory")
 
 
 if __name__ == "__main__":
